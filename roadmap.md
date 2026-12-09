@@ -1,5 +1,9 @@
 # Ajustes solicitados
 
+## Caixa mensal
+- [x] Exibir mês atual por padrão, saldo anterior, entradas/saídas mensais e consulta do histórico por mês.
+- [x] Validar cálculos mensais e consulta autenticada sem alterar saldos de abertura/fechamento.
+
 ## Recebimentos PagBank
 - [x] Importar PDF/CSV/Excel com prévia, empresa, conta identificada ou selecionada e cliente padrão, sem duplicar transações.
 - [x] Preservar bruto/taxa/líquido, integrar saldo líquido e DRE com Receita de Serviços e Taxa maquininha.

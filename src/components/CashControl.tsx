@@ -12,11 +12,13 @@ import { formatCurrency, parseCurrencyInput } from "@/lib/utils";
 import { ArrowDownCircle, ArrowUpCircle, Edit2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { receiptAmounts } from "@/lib/receipts";
+import { clinicToday } from "@/lib/payableDueNotice";
+import { cashMonthSummary } from "@/lib/cashPeriod";
 
 type Account = { id: string; company_id: string | null; bank_name: string; account_number: string; initial_date: string; initial_balance: number; active: boolean };
 type Movement = { supplier_id: string | null; supplier_name: string | null; category_id: string | null; id: string; type: "income" | "expense"; description: string; amount: number; movement_date: string; category: string | null; notes: string | null; created_at?: string };
 type Entry = { id: string; type: "income" | "expense"; description: string; amount: number; date: string; source: string; createdAt?: string; manual?: Movement };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = clinicToday;
 const empty = () => ({ type: "income" as "income" | "expense", description: "", amount: "", date: today(), supplierId: "", supplierName: "", categoryId: "", category: "", notes: "" });
 
 export function CashControl() {
@@ -38,6 +40,7 @@ export function CashControl() {
   const [closing, setClosing] = useState(false);
   const [form, setForm] = useState(empty);
   const [search, setSearch] = useState("");
+  const [month, setMonth] = useState(() => today().slice(0, 7));
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const account = accounts.find(a => a.id === accountId && a.company_id === companyId);
@@ -82,13 +85,8 @@ export function CashControl() {
     return () => { current = false; };
   }, [clinic.id, accountId, companyId]);
 
-  const balances = useMemo(() => {
-    const valid = entries.filter(e => account && e.date >= account.initial_date);
-    const income = valid.filter(e => e.type === "income").reduce((s, e) => s + e.amount, 0);
-    const expense = valid.filter(e => e.type === "expense").reduce((s, e) => s + e.amount, 0);
-    return { income, expense, initial: Number(account?.initial_balance || 0), balance: Number(account?.initial_balance || 0) + income - expense };
-  }, [entries, account]);
-  const filtered = entries.filter(e => (!search || `${e.description} ${e.source}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) && (!start || e.date >= start) && (!end || e.date <= end));
+  const balances = useMemo(() => cashMonthSummary(entries, account, month), [entries, account, month]);
+  const filtered = balances.rows.filter(e => (!search || `${e.description} ${e.source}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) && (!start || e.date >= start) && (!end || e.date <= end));
 
   const save = async () => {
     if (!account || !clinic.id) return;
@@ -116,8 +114,8 @@ export function CashControl() {
     if (!account || (close && !session)) return;
     setBusy(true);
     const result = close && session
-      ? await db.from("cash_sessions").update({ closed_at: new Date().toISOString(), closed_by: user?.id || null, closing_balance: balances.balance }).eq("id", session.id).eq("clinic_id", clinic.id)
-      : await db.from("cash_sessions").insert({ clinic_id: clinic.id, bank_account_id: accountId, opened_by: user?.id || null, opening_balance: balances.balance });
+      ? await db.from("cash_sessions").update({ closed_at: new Date().toISOString(), closed_by: user?.id || null, closing_balance: balances.ledgerBalance }).eq("id", session.id).eq("clinic_id", clinic.id)
+      : await db.from("cash_sessions").insert({ clinic_id: clinic.id, bank_account_id: accountId, opened_by: user?.id || null, opening_balance: balances.ledgerBalance });
     setBusy(false); setClosing(false);
     if (result.error) return toast.error(close ? "Não foi possível fechar o caixa." : "Não foi possível abrir o caixa.");
     toast.success(close ? "Caixa fechado" : "Caixa aberto"); await load();
@@ -129,13 +127,14 @@ export function CashControl() {
       <div className="space-y-1.5"><Label>Caixa</Label><Select value={accountId} onValueChange={setAccountId} disabled={!companyId}><SelectTrigger aria-label="Selecionar caixa"><SelectValue placeholder="Selecione o caixa" /></SelectTrigger><SelectContent>{available.map(a => <SelectItem key={a.id} value={a.id}>{a.bank_name} · {a.account_number}</SelectItem>)}</SelectContent></Select></div>
     </div>
     {!account ? <p className="py-8 text-center text-sm text-muted-foreground">{companyId && available.length === 0 ? "Nenhum caixa ativo nesta empresa. Cadastre uma conta com o tipo Caixa em Contas Correntes." : "Selecione a empresa e o caixa."}</p> : <>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[["Saldo inicial", balances.initial], ["Entradas", balances.income], ["Saídas", balances.expense], ["Saldo atual", balances.balance]].map(([label, value]) => <div key={String(label)} className="border-b border-border pb-4"><p className="text-xs text-muted-foreground">{label}</p><p className="text-xl font-semibold">{loading || error ? "—" : formatCurrency(Number(value))}</p></div>)}</div>
+      <div className="max-w-xs space-y-1.5"><Label htmlFor="cash-month">Mês de referência</Label><Input id="cash-month" type="month" value={month} onChange={e => { if (!/^\d{4}-\d{2}$/.test(e.target.value)) return; setMonth(e.target.value); setStart(""); setEnd(""); }} /></div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[["Saldo anterior", balances.previous], ["Entradas do mês", balances.income], ["Saídas do mês", balances.expense], [month === today().slice(0, 7) ? "Saldo atual" : "Saldo final do mês", balances.balance]].map(([label, value]) => <div key={String(label)} className="border-b border-border pb-4"><p className="text-xs text-muted-foreground">{label}</p><p className="text-xl font-semibold">{loading || error ? "—" : formatCurrency(Number(value))}</p></div>)}</div>
       <div className="flex flex-wrap justify-between items-center gap-3"><div><h2 className="font-semibold">{account.bank_name}</h2><p className="text-xs text-muted-foreground">Data inicial: {new Date(account.initial_date + "T12:00:00").toLocaleDateString("pt-BR")} · {session ? `Aberto desde ${new Date(session.opened_at).toLocaleString("pt-BR")}` : "Fechado"}</p></div><div className="flex gap-2"><Button variant="outline" disabled={busy || loading || error} onClick={() => session ? setClosing(true) : void changeSession(false)}>{session ? "Fechar Caixa" : "Abrir Caixa"}</Button><Button disabled={busy || loading || error} onClick={() => { setEditing(null); setForm(empty()); setOpen(true); }}><Plus className="mr-1 h-4 w-4" />Novo Lançamento</Button></div></div>
       <div className="grid gap-3 sm:grid-cols-[1fr_170px_170px]"><div><Label htmlFor="cash-search">Pesquisar</Label><Input id="cash-search" value={search} onChange={e => setSearch(e.target.value)} /></div><div><Label htmlFor="cash-start">Data inicial</Label><Input id="cash-start" type="date" value={start} onChange={e => setStart(e.target.value)} /></div><div><Label htmlFor="cash-end">Data final</Label><Input id="cash-end" type="date" value={end} onChange={e => setEnd(e.target.value)} /></div></div>
       <div className="overflow-x-auto border border-border rounded-md"><table className="w-full text-sm"><thead className="bg-muted/50 text-muted-foreground"><tr>{["Data", "Tipo", "Descrição", "Origem / Categoria", "Valor", "Ações"].map(h => <th key={h} className="p-3 text-left font-medium">{h}</th>)}</tr></thead><tbody>{!loading && !error && filtered.map(e => <tr key={e.id} className="border-t border-border/50 hover:bg-muted/30"><td className="p-3 whitespace-nowrap">{new Date(e.date + "T12:00:00").toLocaleDateString("pt-BR")}</td><td className={`p-3 ${e.type === "income" ? "text-success" : "text-destructive"}`}><span className="flex gap-1 items-center">{e.type === "income" ? <ArrowUpCircle className="h-4 w-4" /> : <ArrowDownCircle className="h-4 w-4" />}{e.type === "income" ? "Entrada" : "Saída"}</span></td><td className="p-3 font-medium">{e.description}</td><td className="p-3 text-muted-foreground">{e.source}</td><td className="p-3 whitespace-nowrap font-semibold">{formatCurrency(e.amount)}</td><td className="p-3 whitespace-nowrap">{e.manual ? <><Button variant="ghost" size="icon" aria-label="Editar movimento" onClick={() => { const m = e.manual; if (!m) return; setEditing(m); setForm({ type: m.type, description: m.description, amount: String(m.amount).replace(".", ","), date: m.movement_date, supplierId: m.supplier_id || "", supplierName: m.supplier_name || "", categoryId: m.category_id || categories.find(c => c.name === m.category && c.type === m.type)?.id || "", category: m.category || "", notes: m.notes || "" }); setOpen(true); }}><Edit2 className="h-4 w-4" /></Button><Button variant="ghost" size="icon" className="text-destructive" aria-label="Excluir movimento" onClick={() => setDeleting(e.id)}><Trash2 className="h-4 w-4" /></Button></> : "—"}</td></tr>)}{(loading || error || !filtered.length) && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">{loading ? "Carregando movimentos..." : error ? "Não foi possível carregar. Selecione o caixa novamente." : "Nenhum movimento encontrado."}</td></tr>}</tbody></table></div>
     </>}
     <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-w-lg"><DialogHeader><DialogTitle>{editing ? "Editar Movimento" : "Novo Lançamento de Caixa"}</DialogTitle></DialogHeader><p className="text-sm text-muted-foreground">{companies.find(c => c.id === companyId)?.name} · {account?.bank_name}</p><div className="grid grid-cols-2 gap-3"><div className="col-span-2"><Label>Tipo</Label><Select value={form.type} onValueChange={(type: "income" | "expense") => setForm({ ...form, type, category: "", categoryId: "" })}><SelectTrigger aria-label="Tipo de movimento"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="income">Entrada</SelectItem><SelectItem value="expense">Saída</SelectItem></SelectContent></Select></div><div className="col-span-2"><EntitySearchInput advanced label="Credor" value={form.supplierName} options={creditors.map((c) => ({ id: c.id, code: String(c.code), label: c.name, legalName: c.legal_name || "", document: c.document || c.cnpj || "", description: c.legal_name || c.document || c.cnpj || undefined }))} placeholder="Digite para procurar credor" onQueryChange={supplierName => setForm({ ...form, supplierName, supplierId: "" })} onSelect={option => setForm({ ...form, supplierId: option.id, supplierName: option.label })} /></div><div className="col-span-2"><Label htmlFor="movement-description">Descrição *</Label><Input id="movement-description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></div><div><Label htmlFor="movement-amount">Valor (R$) *</Label><Input id="movement-amount" inputMode="decimal" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></div><div><Label htmlFor="movement-date">Data *</Label><Input id="movement-date" type="date" min={account?.initial_date} value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div><div className="col-span-2"><EntitySearchInput label="Categoria" value={form.category} options={categories.filter(c => c.type === form.type).map(c => ({ id: c.id, label: c.name, description: form.type === "income" ? "Receita" : "Despesa" }))} placeholder={form.type === "income" ? "Digite para procurar categoria de receita" : "Digite para procurar categoria de despesa"} onQueryChange={category => setForm({ ...form, category, categoryId: "" })} onSelect={option => setForm({ ...form, category: option.label, categoryId: option.id })} /></div><div className="col-span-2"><Label htmlFor="movement-notes">Observações</Label><Input id="movement-notes" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></div></div><div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button><Button disabled={busy} onClick={save}>{busy ? "Salvando..." : "Salvar"}</Button></div></DialogContent></Dialog>
     <ConfirmDialog open={!!deleting} onOpenChange={() => setDeleting(null)} title="Excluir movimento" description="Deseja excluir este movimento? O saldo do caixa será recalculado." onConfirm={remove} />
-    <ConfirmDialog open={closing} onOpenChange={setClosing} title="Fechar Caixa" description={`Confirmar fechamento com saldo de ${formatCurrency(balances.balance)}?`} onConfirm={() => changeSession(true)} />
+    <ConfirmDialog open={closing} onOpenChange={setClosing} title="Fechar Caixa" description={`Confirmar fechamento com saldo de ${formatCurrency(balances.ledgerBalance)}?`} onConfirm={() => changeSession(true)} />
   </div>;
 }

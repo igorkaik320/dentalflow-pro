@@ -19,6 +19,7 @@
 - Installment views live as a "Parcelas" toggle inside Contas a Pagar/Receber; receivable installments are derived from count + monthly due dates, not stored.
 
 - CashControl owns account-scoped ledger and sessions; balances derive from initial balance plus manual movements and linked settlements, never mirrored duplicates or clinic-wide totals.
+- CashControl uses a pure monthly ledger summary for carry-forward, totals and rows; session opening/closing always uses the full account ledger balance so historical consultation cannot change operational balances.
 
 - Cash movements reference shared creditors and typed financial categories by ID with name snapshots; database validation enforces clinic ownership and income/expense category compatibility.
 
