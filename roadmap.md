@@ -1,5 +1,9 @@
 # Ajustes solicitados
 
+## Suspensão temporária de alterações
+- [x] Bloquear criação, edição, exclusão, baixas, importações e uploads em todas as páginas, com aviso e sem apagar dados.
+- [x] Preservar consultas e login e verificar bloqueios e reativação por chave única (31 testes e navegação autenticada, sem gravações enviadas).
+
 ## Caixa mensal
 - [x] Exibir mês atual por padrão, saldo anterior, entradas/saídas mensais e consulta do histórico por mês.
 - [x] Validar cálculos mensais e consulta autenticada sem alterar saldos de abertura/fechamento.

@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { DATABASE_WRITES_PAUSED } from "@/lib/databaseMaintenance";
 import {
   mockAppointments,
   mockFinancialCategories,
@@ -150,7 +151,7 @@ async function seedClinicDefaults(clinicId: string) {
 }
 
 export async function ensureClinicForUser(user: { id: string; email?: string | null; user_metadata?: Record<string, any> }) {
-  void db.from("profiles").upsert({
+  if (!DATABASE_WRITES_PAUSED) void db.from("profiles").upsert({
     user_id: user.id,
     email: user.email || null,
     full_name: user.user_metadata?.full_name || user.user_metadata?.name || user.email || "Usuário",

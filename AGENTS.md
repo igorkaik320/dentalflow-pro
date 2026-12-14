@@ -1,5 +1,7 @@
 # Architecture rules
 
+- Temporary read-only mode is controlled by the single switch in databaseMaintenance; install its transport and action guards before client initialization, preserve authentication/reads and block mutations, RPC writes, functions and uploads without changing database policies or data, so reactivation is reversible.
+
 - PagBank imports use a local deterministic PDF/spreadsheet parser and an authenticated atomic database function with clinic-wide transaction deduplication; receipt dates are resolved before preview and submission, preserving explicit file dates and using the selected fallback; unresolved receipts stay open and card installments are metadata, not duplicated titles.
 - Receivables preserve gross and settlement components; ledger balances use net while DRE allocates gross revenue and machine fees separately without creating mirrored cash movements.
 
