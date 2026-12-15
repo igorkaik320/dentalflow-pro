@@ -1,5 +1,9 @@
 # Ajustes solicitados
 
+## Reativação das alterações
+- [x] Desativar a suspensão temporária pela chave única, preservando dados e permissões.
+- [x] Verificar criação, edição, exclusão, importações e uploads sem aviso de manutenção nos testes (38 testes aprovados; verificação de compilação sem erros).
+
 ## Suspensão temporária de alterações
 - [x] Bloquear criação, edição, exclusão, baixas, importações e uploads em todas as páginas, com aviso e sem apagar dados.
 - [x] Preservar consultas e login e verificar bloqueios e reativação por chave única (31 testes e navegação autenticada, sem gravações enviadas).

@@ -1,5 +1,5 @@
 // Re-enable application writes by changing this single switch to false.
-export const DATABASE_WRITES_PAUSED = true;
+export const DATABASE_WRITES_PAUSED = false;
 export const DATABASE_PAUSED_MESSAGE = "Não foi possível concluir a operação: as chamadas de gravação no banco de dados estão temporariamente suspensas. Verifique a disponibilidade do serviço e a licença do banco com o responsável. Nenhum dado foi alterado.";
 
 const readOnlyRpcs = new Set(["preview_commissions"]);
