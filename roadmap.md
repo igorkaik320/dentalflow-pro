@@ -1,5 +1,9 @@
 # Ajustes solicitados
 
+## Saldo do Caixa a partir de dezembro
+- [ ] Definir abertura interna de R$ 372,83 em dezembro de 2026 e carregar a correção para os meses seguintes, sem lançamento visível.
+- [ ] Validar o Caixa e o extrato antes e depois da virada do mês, preservando novembro e os movimentos existentes.
+
 ## Reativação das alterações
 - [x] Desativar a suspensão temporária pela chave única, preservando dados e permissões.
 - [x] Verificar criação, edição, exclusão, importações e uploads sem aviso de manutenção nos testes (38 testes aprovados; verificação de compilação sem erros).

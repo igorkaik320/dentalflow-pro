@@ -19,17 +19,18 @@ export type Database = {
           action: string
           clinic_id: string | null
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           id: string
           record_id: string | null
           table_name: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           clinic_id?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           record_id?: string | null
           table_name: string
@@ -39,7 +40,7 @@ export type Database = {
           action?: string
           clinic_id?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           record_id?: string | null
           table_name?: string
@@ -74,6 +75,7 @@ export type Database = {
           updated_at: string
           value: number | null
         }
+        ComputedFields: never
         Insert: {
           appointment_date: string
           appointment_time: string
@@ -158,6 +160,7 @@ export type Database = {
           notes: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_number: string
           account_type?: string
@@ -225,6 +228,7 @@ export type Database = {
           type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           bank_account_id: string
@@ -297,6 +301,52 @@ export type Database = {
           },
         ]
       }
+      cash_opening_overrides: {
+        Row: {
+          bank_account_id: string
+          clinic_id: string
+          created_at: string
+          effective_month: string
+          id: string
+          opening_balance: number
+          reason: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bank_account_id: string
+          clinic_id: string
+          created_at?: string
+          effective_month: string
+          id?: string
+          opening_balance: number
+          reason?: string | null
+        }
+        Update: {
+          bank_account_id?: string
+          clinic_id?: string
+          created_at?: string
+          effective_month?: string
+          id?: string
+          opening_balance?: number
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_opening_overrides_bank_account_id_fkey"
+            columns: ["bank_account_id"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_opening_overrides_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cash_sessions: {
         Row: {
           bank_account_id: string | null
@@ -312,6 +362,7 @@ export type Database = {
           opening_balance: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bank_account_id?: string | null
           clinic_id: string
@@ -370,6 +421,7 @@ export type Database = {
           module: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           can_create?: boolean
           can_delete?: boolean
@@ -420,6 +472,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           clinic_id: string
@@ -458,6 +511,7 @@ export type Database = {
           start_time: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           created_at?: string
@@ -508,6 +562,7 @@ export type Database = {
           record_date: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attachments?: string[]
           clinic_id: string
@@ -579,6 +634,7 @@ export type Database = {
           phone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           cnpj?: string | null
@@ -619,6 +675,7 @@ export type Database = {
           supplier_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           clinic_id: string
@@ -684,6 +741,7 @@ export type Database = {
           phone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           address?: string | null
@@ -731,6 +789,7 @@ export type Database = {
           type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           created_at?: string
@@ -774,6 +833,7 @@ export type Database = {
           phone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           birth_date?: string | null
@@ -835,6 +895,7 @@ export type Database = {
           updated_at: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           color?: string | null
@@ -902,6 +963,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           acrescimo?: number
           amount?: number
@@ -996,6 +1058,7 @@ export type Database = {
           supplier_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           category?: string | null
@@ -1071,6 +1134,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           average_duration?: number
@@ -1127,6 +1191,7 @@ export type Database = {
           specialty: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           clinic_id: string
@@ -1172,6 +1237,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -1209,6 +1275,7 @@ export type Database = {
           seller_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           clinic_id: string
@@ -1316,6 +1383,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           addition_amount?: number
           amount?: number
@@ -1340,7 +1408,7 @@ export type Database = {
           interest_amount?: number
           machine_fee?: number
           machine_identifier?: string | null
-          net_amount?: number | null
+          net_amount?: never
           paid_date?: string | null
           patient_id?: string | null
           patient_name: string
@@ -1380,7 +1448,7 @@ export type Database = {
           interest_amount?: number
           machine_fee?: number
           machine_identifier?: string | null
-          net_amount?: number | null
+          net_amount?: never
           paid_date?: string | null
           patient_id?: string | null
           patient_name?: string
@@ -1468,6 +1536,7 @@ export type Database = {
           entity: string
           last_code: number
         }
+        ComputedFields: never
         Insert: {
           clinic_id: string
           entity: string
@@ -1501,6 +1570,7 @@ export type Database = {
           responsible_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           clinic_id: string
@@ -1569,6 +1639,7 @@ export type Database = {
           sector_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account?: string | null
           agency?: string | null

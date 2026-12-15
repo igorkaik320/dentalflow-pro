@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashMonthBounds, cashMonthSummary } from "@/lib/cashPeriod";
+import { cashBalanceBefore, cashMonthBounds, cashMonthSummary } from "@/lib/cashPeriod";
 
 const account = { initial_date: "2026-10-01", initial_balance: 100 };
 const entries = [
@@ -38,5 +38,35 @@ describe("Caixa mensal", () => {
   it("calcula o último dia inclusive na virada de ano e no ano bissexto", () => {
     expect(cashMonthBounds("2026-12")).toEqual({ start: "2026-12-01", end: "2026-12-31" });
     expect(cashMonthBounds("2028-02").end).toBe("2028-02-29");
+  });
+});
+
+describe("Abertura interna corrigida do Caixa", () => {
+  const realAccount = { initial_date: "2026-10-13", initial_balance: 0 };
+  const realEntries = [
+    { date: "2026-11-30", type: "income" as const, amount: 1191.70 },
+    { date: "2026-12-10", type: "income" as const, amount: 100 },
+    { date: "2026-12-11", type: "expense" as const, amount: 863.82 },
+  ];
+  const overrides = [{ effective_month: "2026-12-01", opening_balance: 372.83 }];
+
+  it("abre dezembro de 2026 com exatamente R$ 372,83 sem criar movimento visível", () => {
+    const summary = cashMonthSummary(realEntries, realAccount, "2026-12", overrides, "2026-12-15");
+    expect(summary.previous).toBeCloseTo(372.83, 2);
+    expect(summary.rows).toHaveLength(2);
+  });
+  it("mantém novembro calculado pelos lançamentos originais", () => {
+    const summary = cashMonthSummary(realEntries, realAccount, "2026-11", overrides, "2026-12-15");
+    expect(summary.previous).toBe(0);
+    expect(summary.balance).toBeCloseTo(1191.70, 2);
+  });
+  it("carrega a correção para janeiro e soma somente os movimentos posteriores à nova abertura", () => {
+    const summary = cashMonthSummary(realEntries, realAccount, "2027-01", overrides, "2026-12-15");
+    expect(summary.previous).toBeCloseTo(-390.99, 2);
+    expect(summary.ledgerBalance).toBeCloseTo(-390.99, 2);
+  });
+  it("usa a mesma base corrigida no saldo anterior de um extrato", () => {
+    expect(cashBalanceBefore(realEntries, realAccount, "2027-01-01", overrides)).toBeCloseTo(-390.99, 2);
+    expect(cashBalanceBefore(realEntries, realAccount, "2026-12-01", overrides)).toBeCloseTo(372.83, 2);
   });
 });

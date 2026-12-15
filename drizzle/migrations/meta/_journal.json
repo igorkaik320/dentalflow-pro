@@ -155,6 +155,13 @@
       "when": 1794925907305,
       "tag": "0021_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797362655550,
+      "tag": "0022_create_cash_opening_overrides",
+      "breakpoints": true
     }
   ]
 }
