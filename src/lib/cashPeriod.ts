@@ -28,6 +28,13 @@ export function cashBalanceBefore<T extends CashEntry>(entries: T[], account: Ca
     .reduce((sum, entry) => sum + signed(entry), 0);
 }
 
+export function cashBalanceThrough<T extends CashEntry>(entries: T[], account: CashAccount | undefined, date: string, overrides: CashOpeningOverride[] = []) {
+  if (!account) return 0;
+  return cashBalanceBefore(entries, account, date, overrides) + entries
+    .filter(entry => entry.date === date)
+    .reduce((sum, entry) => sum + signed(entry), 0);
+}
+
 export function cashMonthSummary<T extends CashEntry>(
   entries: T[],
   account: CashAccount | undefined,

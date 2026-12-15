@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashBalanceBefore, cashMonthBounds, cashMonthSummary } from "@/lib/cashPeriod";
+import { cashBalanceBefore, cashBalanceThrough, cashMonthBounds, cashMonthSummary } from "@/lib/cashPeriod";
 
 const account = { initial_date: "2026-10-01", initial_balance: 100 };
 const entries = [
@@ -68,5 +68,11 @@ describe("Abertura interna corrigida do Caixa", () => {
   it("usa a mesma base corrigida no saldo anterior de um extrato", () => {
     expect(cashBalanceBefore(realEntries, realAccount, "2027-01-01", overrides)).toBeCloseTo(-390.99, 2);
     expect(cashBalanceBefore(realEntries, realAccount, "2026-12-01", overrides)).toBeCloseTo(372.83, 2);
+  });
+  it("não antecipa a abertura de dezembro em um extrato encerrado em novembro", () => {
+    expect(cashBalanceThrough(realEntries, realAccount, "2026-11-30", overrides)).toBeCloseTo(1191.70, 2);
+  });
+  it("inclui os movimentos do próprio dia no saldo final corrigido do extrato", () => {
+    expect(cashBalanceThrough(realEntries, realAccount, "2026-12-11", overrides)).toBeCloseTo(-390.99, 2);
   });
 });

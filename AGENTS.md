@@ -22,6 +22,7 @@
 
 - CashControl owns account-scoped ledger and sessions; balances derive from initial balance plus manual movements and linked settlements, never mirrored duplicates or clinic-wide totals.
 - CashControl uses a pure monthly ledger summary for carry-forward, totals and rows; session opening/closing always uses the full account ledger balance so historical consultation cannot change operational balances.
+- Internal cash opening corrections use cash_opening_overrides through cashPeriod in both CashControl and AccountStatement, preserving earlier months and adding no visible movement so the corrected balance carries forward consistently.
 
 - Cash movements reference shared creditors and typed financial categories by ID with name snapshots; database validation enforces clinic ownership and income/expense category compatibility.
 

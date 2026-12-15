@@ -13,6 +13,7 @@ import { useClinic } from "@/contexts/ClinicContext";
 import { db } from "@/lib/clinicCloud";
 import { formatCurrency } from "@/lib/utils";
 import { receiptAmounts } from "@/lib/receipts";
+import { cashBalanceBefore, cashBalanceThrough, cashOpeningBasis, type CashOpeningOverride } from "@/lib/cashPeriod";
 
 type Account = { id: string; company_id: string | null; bank_name: string; agency: string; account_number: string; account_type: string; initial_date: string; initial_balance: number };
 type Entry = { id: string; type: "income" | "expense"; date: string; description: string; party: string; source: string; amount: number };
@@ -30,6 +31,7 @@ export default function AccountStatementPage() {
   const [end, setEnd] = useState(today());
   const [type, setType] = useState<"all" | "income" | "expense">("all");
   const [entries, setEntries] = useState<Entry[] | null>(null);
+  const [openingOverrides, setOpeningOverrides] = useState<CashOpeningOverride[]>([]);
   const [loading, setLoading] = useState(false);
   const account = accounts.find(a => a.id === accountId);
   const company = companies.find(c => c.id === companyId);
@@ -48,13 +50,15 @@ export default function AccountStatementPage() {
   const consult = async () => {
     if (!account || !companyId) return toast.error("Selecione a empresa e a conta.");
     setLoading(true);
-    const [manual, rec, pay] = await Promise.all([
+    const [manual, rec, pay, opening] = await Promise.all([
       db.from("cash_movements").select("*").eq("clinic_id", clinic.id).eq("bank_account_id", account.id),
       db.from("receivables").select("*").eq("clinic_id", clinic.id).eq("bank_account_id", account.id).eq("status", "paid"),
       db.from("payable_installments").select("*, payables!inner(description,supplier)").eq("clinic_id", clinic.id).eq("bank_account_id", account.id).eq("status", "paid"),
+      db.from("cash_opening_overrides").select("effective_month,opening_balance").eq("clinic_id", clinic.id).eq("bank_account_id", account.id).order("effective_month"),
     ]);
     setLoading(false);
-    if (manual.error || rec.error || pay.error) return toast.error("Não foi possível carregar o extrato.");
+    if (manual.error || rec.error || pay.error || opening.error) return toast.error("Não foi possível carregar o extrato.");
+    setOpeningOverrides(opening.data || []);
     setEntries([
       ...(manual.data || []).map((m: any) => ({ id: m.id, type: m.type, date: m.movement_date, description: m.description, party: m.supplier_name || "", source: m.category || "Lançamento de caixa", amount: Number(m.amount) })),
       ...(rec.data || []).map((r: any) => ({ id: `r${r.id}`, type: "income" as const, date: r.paid_date, description: r.procedure_name, party: r.patient_name, source: "Contas a Receber", amount: receiptAmounts(r).net })),
@@ -65,13 +69,23 @@ export default function AccountStatementPage() {
   const report = useMemo(() => {
     if (!entries || !account) return null;
     const signed = (e: Entry) => e.type === "income" ? e.amount : -e.amount;
-    const previous = Number(account.initial_balance) + entries.filter(e => start && e.date < start).reduce((s, e) => s + signed(e), 0);
+    const reportStart = start || account.initial_date;
+    const previous = cashBalanceBefore(entries, account, reportStart, openingOverrides);
     let running = previous;
-    const rows = entries.filter(e => (!start || e.date >= start) && (!end || e.date <= end)).map(e => ({ ...e, balance: (running += signed(e)) })).filter(e => type === "all" || e.type === type);
+    let basis = cashOpeningBasis(account, openingOverrides, reportStart);
+    const rows = entries.filter(e => e.date >= reportStart && (!end || e.date <= end)).map(e => {
+      const rowBasis = cashOpeningBasis(account, openingOverrides, e.date);
+      if (rowBasis.date > basis.date) {
+        running = cashBalanceBefore(entries, account, e.date, openingOverrides);
+        basis = rowBasis;
+      }
+      return { ...e, balance: (running += signed(e)) };
+    }).filter(e => type === "all" || e.type === type);
     const income = rows.filter(r => r.type === "income").reduce((s, r) => s + r.amount, 0);
     const expense = rows.filter(r => r.type === "expense").reduce((s, r) => s + r.amount, 0);
-    return { previous, rows, income, expense, final: running };
-  }, [entries, account, start, end, type]);
+    const final = end ? cashBalanceThrough(entries, account, end, openingOverrides) : running;
+    return { previous, rows, income, expense, final };
+  }, [entries, account, start, end, type, openingOverrides]);
 
   const accountLabel = account ? `${account.bank_name} · Ag ${account.agency} · Cc ${account.account_number}` : "";
   const period = `${br(start) || "início"} a ${br(end) || "hoje"}`;

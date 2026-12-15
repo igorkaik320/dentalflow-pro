@@ -13,7 +13,7 @@ import { ArrowDownCircle, ArrowUpCircle, Edit2, Plus, Trash2 } from "lucide-reac
 import { toast } from "sonner";
 import { receiptAmounts } from "@/lib/receipts";
 import { clinicToday } from "@/lib/payableDueNotice";
-import { cashMonthSummary } from "@/lib/cashPeriod";
+import { cashMonthSummary, type CashOpeningOverride } from "@/lib/cashPeriod";
 
 type Account = { id: string; company_id: string | null; bank_name: string; account_number: string; initial_date: string; initial_balance: number; active: boolean };
 type Movement = { supplier_id: string | null; supplier_name: string | null; category_id: string | null; id: string; type: "income" | "expense"; description: string; amount: number; movement_date: string; category: string | null; notes: string | null; created_at?: string };
@@ -30,6 +30,7 @@ export function CashControl() {
   const [companyId, setCompanyId] = useState("");
   const [accountId, setAccountId] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [openingOverrides, setOpeningOverrides] = useState<CashOpeningOverride[]>([]);
   const [session, setSession] = useState<{ id: string; opened_at: string; opening_balance: number } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -62,16 +63,18 @@ export function CashControl() {
   const load = async (isCurrent = () => true) => {
     if (!clinic.id || !accountId || !companyId) return;
     setLoading(true); setError(false);
-    const [manual, rec, pay, active] = await Promise.all([
+    const [manual, rec, pay, active, opening] = await Promise.all([
       db.from("cash_movements").select("*").eq("clinic_id", clinic.id).eq("bank_account_id", accountId).eq("company_id", companyId),
       db.from("receivables").select("*").eq("clinic_id", clinic.id).eq("bank_account_id", accountId).eq("company_id", companyId).eq("status", "paid"),
       db.from("payable_installments").select("*, payables!inner(description,supplier,company_id)").eq("clinic_id", clinic.id).eq("bank_account_id", accountId).eq("payables.company_id", companyId).eq("status", "paid"),
       db.from("cash_sessions").select("id,opened_at,opening_balance").eq("clinic_id", clinic.id).eq("bank_account_id", accountId).is("closed_at", null).maybeSingle(),
+      db.from("cash_opening_overrides").select("effective_month,opening_balance").eq("clinic_id", clinic.id).eq("bank_account_id", accountId).order("effective_month"),
     ]);
     if (!isCurrent()) return;
     setLoading(false);
-    if (manual.error || rec.error || pay.error || active.error) { setError(true); toast.error("Não foi possível carregar os movimentos."); return; }
+    if (manual.error || rec.error || pay.error || active.error || opening.error) { setError(true); toast.error("Não foi possível carregar os movimentos."); return; }
     setSession(active.data || null);
+    setOpeningOverrides(opening.data || []);
     setEntries([
       ...(manual.data || []).map((m: Movement) => ({ id: m.id, type: m.type, description: [m.supplier_name, m.description].filter(Boolean).join(" · "), amount: Number(m.amount), date: m.movement_date, source: m.category || "Lançamento de caixa", createdAt: m.created_at, manual: m })),
       ...(rec.data || []).map((r: any) => ({ id: `rec-${r.id}`, type: "income", description: `${r.patient_name} · ${r.procedure_name}`, amount: receiptAmounts(r).net, date: r.paid_date, source: "Contas a Receber", createdAt: r.created_at })),
@@ -80,12 +83,12 @@ export function CashControl() {
   };
   useEffect(() => {
     let current = true;
-    setEntries([]); setSession(null); setError(false);
+    setEntries([]); setOpeningOverrides([]); setSession(null); setError(false);
     if (accountId && companyId) void load(() => current);
     return () => { current = false; };
   }, [clinic.id, accountId, companyId]);
 
-  const balances = useMemo(() => cashMonthSummary(entries, account, month), [entries, account, month]);
+  const balances = useMemo(() => cashMonthSummary(entries, account, month, openingOverrides, today()), [entries, account, month, openingOverrides]);
   const filtered = balances.rows.filter(e => (!search || `${e.description} ${e.source}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) && (!start || e.date >= start) && (!end || e.date <= end));
 
   const save = async () => {
